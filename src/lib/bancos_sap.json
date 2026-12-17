@@ -78,5 +78,33 @@
   {
     "BankCode": "59",
     "BankName": "BANCAMIA"
+  },
+  {
+    "BankCode": "60",
+    "BankName": "BANCO PICHINCHA S.A."
+  },
+  {
+    "BankCode": "61",
+    "BankName": "BANCOOMEVA"
+  },
+  {
+    "BankCode": "62",
+    "BankName": "BANCO FALABELLA S.A."
+  },
+  {
+    "BankCode": "63",
+    "BankName": "BANCO FINANDINA S.A."
+  },
+  {
+    "BankCode": "65",
+    "BankName": "BANCO SANTANDER DE NEGOCIOS COLOMBIA SA"
+  },
+  {
+    "BankCode": "99",
+    "BankName": "NU BANK"
+  },
+  {
+    "BankCode": "99",
+    "BankName": "CONFIAR COOPERATIVA FINANCIERA"
   }
 ]
