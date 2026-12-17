@@ -12,6 +12,7 @@ import jsPDF from 'jspdf'
 function ExitoContent() {
     const searchParams = useSearchParams()
     const id = searchParams.get('id')
+    const esActualizacion = searchParams.get('accion') === 'actualizacion'
     const [proveedor, setProveedor] = useState<any>(null)
     const [uploadingPdf, setUploadingPdf] = useState(false)
     const [pdfUploaded, setPdfUploaded] = useState(false)
@@ -130,7 +131,7 @@ function ExitoContent() {
                             </svg>
                         </div>
                         
-                        <h1 className="text-2xl font-black text-[#254153] mb-4 tracking-tight">¡Registro Exitoso!</h1>
+                        <h1 className="text-2xl font-black text-[#254153] mb-4 tracking-tight">{esActualizacion ? '¡Actualización registrada correctamente!' : '¡Registro Exitoso!'}</h1>
                         <p className="text-sm text-gray-500 mb-6 leading-relaxed">
                             Tu información ha sido recibida y el formulario final se ha guardado en nuestro sistema.
                         </p>
