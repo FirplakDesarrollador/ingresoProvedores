@@ -80,7 +80,7 @@ const dict = {
         options_ciiu: [{value: 'Alimentos y bebidas', label: 'Food and beverage'}, {value: 'Farmacéutica', label: 'Pharmaceutical'}, {value: 'Química', label: 'Chemical'}, {value: 'Servicios', label: 'Services'}, {value: 'Industria', label: 'Industry'}, {value: 'Salud', label: 'Health'}, {value: 'Minería y Petróleo', label: 'Mining and Oil'}, {value: 'Ventas', label: 'Sales'}, {value: 'Financiero', label: 'Financial'}, {value: 'Transporte', label: 'Transportation'}, {value: 'Otro', label: 'Other'}],
         options_doc: [{value: 'CC', label: 'CC'}, {value: 'FIDC', label: 'FIDC'}, {value: 'IC', label: 'IC'}, {value: 'PAS', label: 'PAS'}],
         options_yesno: [{value: 'Sí', label: 'Yes'}, {value: 'No', label: 'No'}],
-        options_pay: [{value: 'Crédito a 30 días', label: '30 days'}, {value: 'Crédito a 60 días', label: '60 days'}, {value: 'Crédito a 90 días', label: '90 days'}],
+        options_pay: [{value: 'Contado', label: 'Cash (no credit)'}, {value: 'Crédito a 30 días', label: '30 days'}, {value: 'Crédito a 60 días', label: '60 days'}, {value: 'Crédito a 90 días', label: '90 days'}],
         error_submit: "Registration error:",
         error_unexpected: "Unexpected error:",
         alert_docs: "The registration was saved, but there were issues with some documents:\n",
@@ -157,7 +157,7 @@ const dict = {
         options_ciiu: [{value: 'Alimentos y bebidas', label: 'Alimentos y bebidas'}, {value: 'Farmacéutica', label: 'Farmacéutica'}, {value: 'Química', label: 'Química'}, {value: 'Servicios', label: 'Servicios'}, {value: 'Industria', label: 'Industria'}, {value: 'Salud', label: 'Salud'}, {value: 'Minería y Petróleo', label: 'Minería y Petróleo'}, {value: 'Ventas', label: 'Ventas'}, {value: 'Financiero', label: 'Financiero'}, {value: 'Transporte', label: 'Transporte'}, {value: 'Otro', label: 'Otro'}],
         options_doc: [{value: 'CC', label: 'CC'}, {value: 'FIDC', label: 'FIDC'}, {value: 'IC', label: 'IC'}, {value: 'PAS', label: 'PAS'}],
         options_yesno: [{value: 'Sí', label: 'Sí'}, {value: 'No', label: 'No'}],
-        options_pay: [{value: 'Crédito a 30 días', label: '30 días'}, {value: 'Crédito a 60 días', label: '60 días'}, {value: 'Crédito a 90 días', label: '90 días'}],
+        options_pay: [{value: 'Contado', label: 'Contado (sin crédito)'}, {value: 'Crédito a 30 días', label: '30 días'}, {value: 'Crédito a 60 días', label: '60 días'}, {value: 'Crédito a 90 días', label: '90 días'}],
         error_submit: "Error de registro:",
         error_unexpected: "Error inesperado:",
         alert_docs: "El registro fue guardado, pero hubo problemas con algunos documentos:\n",
@@ -234,7 +234,7 @@ const dict = {
         options_ciiu: [{value: 'Alimentos y bebidas', label: '食品和饮料 (Food/Beverage)'}, {value: 'Farmacéutica', label: '制药 (Pharmaceutical)'}, {value: 'Química', label: '化工 (Chemical)'}, {value: 'Servicios', label: '服务 (Services)'}, {value: 'Industria', label: '工业 (Industry)'}, {value: 'Salud', label: '健康 (Health)'}, {value: 'Minería y Petróleo', label: '采矿和石油 (Mining/Oil)'}, {value: 'Ventas', label: '销售 (Sales)'}, {value: 'Financiero', label: '金融 (Financial)'}, {value: 'Transporte', label: '运输 (Transportation)'}, {value: 'Otro', label: '其他 (Other)'}],
         options_doc: [{value: 'CC', label: 'CC'}, {value: 'FIDC', label: 'FIDC'}, {value: 'IC', label: 'IC'}, {value: 'PAS', label: '护照 (PAS)'}],
         options_yesno: [{value: 'Sí', label: '是 (Yes)'}, {value: 'No', label: '否 (No)'}],
-        options_pay: [{value: 'Crédito a 30 días', label: '30 days'}, {value: 'Crédito a 60 días', label: '60 days'}, {value: 'Crédito a 90 días', label: '90 days'}],
+        options_pay: [{value: 'Contado', label: 'Cash (no credit)'}, {value: 'Crédito a 30 días', label: '30 days'}, {value: 'Crédito a 60 días', label: '60 days'}, {value: 'Crédito a 90 días', label: '90 days'}],
         error_submit: "注册错误:",
         error_unexpected: "意外错误:",
         alert_docs: "注册已保存，但某些文件出现问题：\n",
@@ -341,7 +341,7 @@ export default function ExtranjeroForm() {
                     alert(`${t.alert_docs}- ${errors.join('\n- ')}${t.alert_contact}`)
                 }
 
-                router.push(`/registro/exito?id=${proveedorId}&tipo=extranjero`)
+                router.push(`/registro/exito?id=${proveedorId}&tipo=extranjero${(result as any).actualizado ? '&accion=actualizacion' : ''}`)
             } else {
                 alert(`${t.error_submit} ${(result as any).error}`)
                 setLoading(false)

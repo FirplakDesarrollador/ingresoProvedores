@@ -141,18 +141,72 @@ export async function submitProveedorForm(data: ProveedorFormData) {
         // RLS bloquea SELECT para usuarios no autenticados, lo que causaba que el insert
         // se guardara exitosamente pero el .select().single() fallara, mostrando un error
         // falso al usuario. Al reintentar, el segundo insert fallaba con error 23505 (duplicado).
-        const proveedorId = crypto.randomUUID()
+        // Campos vacíos ('') se guardan como null para no romper columnas de fecha/número
+        Object.keys(processedData).forEach(key => {
+            if ((processedData as any)[key] === '') {
+                (processedData as any)[key] = null
+            }
+        })
 
-        const { error } = await supabase
-            .from('proveedores')
-            .upsert({ id: proveedorId, ...processedData }, { onConflict: 'numero_identificacion' })
-
-        if (error) {
-            console.error('Error al insertar proveedor:', error)
-            return { success: false, error: `DB Error: ${error.message} (${error.code})` }
+        const numeroIdentificacion = (processedData.numero_identificacion || '').trim()
+        if (numeroIdentificacion) {
+            processedData.numero_identificacion = numeroIdentificacion
         }
 
-        console.log('Proveedor registrado con éxito:', proveedorId)
+        // Si el proveedor ya existe (mismo NIT/cédula), se actualiza su información sin cambiar su id.
+        // Se hace con la función SECURITY DEFINER actualizar_proveedor_formulario para no abrir
+        // UPDATE público en la tabla (antes el upsert fallaba con RLS 42501 para proveedores existentes).
+        const actualizarExistente = async (): Promise<{ id: string | null, error?: string }> => {
+            if (!numeroIdentificacion) return { id: null }
+            const { data: idExistente, error: rpcError } = await supabase.rpc('actualizar_proveedor_formulario', {
+                p_numero_identificacion: numeroIdentificacion,
+                p_datos: processedData
+            })
+            if (rpcError) {
+                console.error('Error al actualizar proveedor existente:', rpcError)
+                return { id: null, error: `DB Error: ${rpcError.message} (${rpcError.code})` }
+            }
+            return { id: (idExistente as string | null) || null }
+        }
+
+        let proveedorId: string
+        let actualizado = false
+
+        const existente = await actualizarExistente()
+        if (existente.error) {
+            return { success: false, error: existente.error }
+        }
+
+        if (existente.id) {
+            proveedorId = existente.id
+            actualizado = true
+            console.log('Proveedor existente actualizado con éxito:', proveedorId)
+        } else {
+            // Proveedor nuevo: se genera el UUID en el servidor para no depender de .select() después del insert.
+            proveedorId = crypto.randomUUID()
+            const { error } = await supabase
+                .from('proveedores')
+                .insert({ id: proveedorId, ...processedData, estado: 'pendiente' })
+
+            if (error) {
+                // Si otro envío creó el registro al mismo tiempo (duplicado), se actualiza en su lugar
+                if (error.code === '23505') {
+                    const reintento = await actualizarExistente()
+                    if (reintento.id) {
+                        proveedorId = reintento.id
+                        actualizado = true
+                    } else {
+                        console.error('Error al registrar proveedor (duplicado):', error, reintento.error)
+                        return { success: false, error: reintento.error || `DB Error: ${error.message} (${error.code})` }
+                    }
+                } else {
+                    console.error('Error al insertar proveedor:', error)
+                    return { success: false, error: `DB Error: ${error.message} (${error.code})` }
+                }
+            } else {
+                console.log('Proveedor registrado con éxito:', proveedorId)
+            }
+        }
 
         // Automatización para empleados y proveedores de contado: Enviar a SAP de inmediato y marcar como aprobado
         if (processedData.tipo_contraparte === 'empleado' || processedData.tipo_contraparte === 'contado') {
@@ -179,7 +233,7 @@ export async function submitProveedorForm(data: ProveedorFormData) {
             }
         }
 
-        return { success: true, id: proveedorId }
+        return { success: true, id: proveedorId, actualizado }
     } catch (e: any) {
         console.error('Excepción en submitProveedorForm:', e)
         return { success: false, error: e.message || 'Error desconocido en el servidor' }
@@ -246,6 +300,11 @@ export async function uploadDocument(formData: FormData) {
                 file_size: file.size,
                 mime_type: file.type || 'application/pdf'
             })
+
+        if (dbError) {
+            console.error(`Error registrando ${tipoDocumento} en proveedor_documentos:`, dbError)
+            return { success: false, error: `El archivo se subió pero no se pudo registrar: ${dbError.message}` }
+        }
 
         // Si es certificado bancario y es un empleado, lo enviamos al flujo de inmediato (como se enviaba antes)
         const isCertBancaria = tipoDocumento.includes('CERT BANCARI') || tipoDocumento.includes('BANK CERTIFICATION') || safeTipoDocumento.includes('CERT_BANCARI')

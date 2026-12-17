@@ -43,6 +43,12 @@ function RegistroForm() {
     const [showPreview, setShowPreview] = useState(false)
     const [signatureUrl, setSignatureUrl] = useState<string | null>(null)
     const [mounted, setMounted] = useState(false)
+    // Modo del formulario: registro nuevo o actualización de un proveedor existente
+    const [modo, setModo] = useState<'nuevo' | 'actualizacion'>(
+        searchParams.get('modo') === 'actualizacion' ? 'actualizacion' : 'nuevo'
+    )
+    const tipoUrl = searchParams.get('tipo')
+    const mostrarSelectorModo = tipoUrl !== 'empleado' && tipoUrl !== 'contado'
 
     useEffect(() => {
         setMounted(true)
@@ -140,7 +146,7 @@ function RegistroForm() {
 
             const result = await submitProveedorForm({
                 ...cleanFormData as any,
-                tipo_solicitud: 'Nuevo Registro',
+                tipo_solicitud: modo === 'actualizacion' ? 'Actualización' : 'Nuevo Registro',
                 tipo_contraparte: tipoContraparte as any
             })
 
@@ -198,7 +204,7 @@ function RegistroForm() {
                     alert(`El registro se guardó, pero hubo problemas con algunos documentos:\n- ${errors.join('\n- ')}\n\nContacte a soporte si el problema persiste.`)
                 }
 
-                router.push(`/registro/exito?id=${proveedorId}${tipoContraparte ? `&tipo=${tipoContraparte}` : ''}`)
+                router.push(`/registro/exito?id=${proveedorId}${tipoContraparte ? `&tipo=${tipoContraparte}` : ''}${result.actualizado ? '&accion=actualizacion' : ''}`)
             } else {
                 alert('Error al registrar: ' + (result as any).error)
                 setLoading(false)
@@ -251,6 +257,41 @@ function RegistroForm() {
             </header>
 
             <main className="max-w-4xl mx-auto px-4 py-8">
+                {/* Selector: Nuevo registro / Actualización de información */}
+                {mostrarSelectorModo && step === 1 && (
+                    <div className="bg-white rounded-xl p-6 shadow-sm border mb-6">
+                        <p className="text-sm font-semibold text-[#254153] mb-3">¿Qué deseas hacer?</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setModo('nuevo')}
+                                className={`p-4 rounded-lg border-2 text-left transition-all ${modo === 'nuevo' ? 'border-[#254153] bg-[#254153]/5' : 'border-gray-200 hover:border-gray-300'}`}
+                            >
+                                <span className="block font-semibold text-[#254153]">Nuevo registro</span>
+                                <span className="block text-xs text-gray-500 mt-1">Primera vez que te registras como contraparte de Firplak</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setModo('actualizacion')}
+                                className={`p-4 rounded-lg border-2 text-left transition-all ${modo === 'actualizacion' ? 'border-[#254153] bg-[#254153]/5' : 'border-gray-200 hover:border-gray-300'}`}
+                            >
+                                <span className="block font-semibold text-[#254153]">Actualización de información</span>
+                                <span className="block text-xs text-gray-500 mt-1">Ya eres proveedor de Firplak y necesitas actualizar tus datos y documentos</span>
+                            </button>
+                        </div>
+                        {modo === 'actualizacion' && (
+                            <div className="mt-4 p-4 rounded-lg bg-emerald-50 border border-emerald-100">
+                                <p className="text-sm font-semibold text-emerald-800 mb-2">Actualizar tu información es muy sencillo:</p>
+                                <ol className="list-decimal list-inside text-sm text-emerald-900 space-y-1">
+                                    <li>Ingresa tu NIT o cédula (el mismo con el que ya estás registrado).</li>
+                                    <li>Completa o actualiza tus datos y sube los documentos vigentes.</li>
+                                    <li>Firma y envía. Tu información quedará actualizada para revisión.</li>
+                                </ol>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {/* Progress */}
                 <div className="flex gap-2 mb-8">
                     {Array.from({ length: progress.total }, (_, i) => i + 1).map(s => (
@@ -288,7 +329,7 @@ function RegistroForm() {
                                     name="dias_credito" 
                                     value={formData.dias_credito} 
                                     onChange={updateField} 
-                                    options={['Crédito a 30 días', 'Crédito a 60 días', 'Crédito a 90 días']} 
+                                    options={['Contado', 'Crédito a 30 días', 'Crédito a 60 días', 'Crédito a 90 días']} 
                                 />
                                 <Select 
                                     label="¿Cuál es la naturaleza de su relación comercial con Firplak?" 
