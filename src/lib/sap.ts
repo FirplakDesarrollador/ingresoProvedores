@@ -257,6 +257,44 @@ function resolveBankCode(bankName: string): string {
     return '99'; // OTROS BANCOS
 }
 
+function calculateDianDv(nitDigits: string): number {
+    const weights = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
+    let sum = 0;
+    for (let i = 0; i < nitDigits.length && i < weights.length; i++) {
+        const digit = parseInt(nitDigits[nitDigits.length - 1 - i], 10);
+        sum += digit * weights[i];
+    }
+    const mod = sum % 11;
+    return mod > 1 ? 11 - mod : mod;
+}
+
+// Normaliza el NIT / número de identificación para SAP:
+// - cleanNit: solo base alfanumérica sin espacios, puntos ni DV (para CardCode)
+// - federalTaxId: NIT limpio conservando "-DV" si viene incluido (para FederalTaxID)
+function normalizeNitForSap(raw: string | null | undefined, isNitColombiano: boolean): { cleanNit: string; federalTaxId: string } {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return { cleanNit: '', federalTaxId: '' };
+
+    const dashParts = trimmed.split(/[-–—−]/);
+    const hasDash = dashParts.length > 1;
+    let cleanNit = dashParts[0].replace(/[^a-zA-Z0-9]/g, '');
+    let dv = hasDash ? dashParts.slice(1).join('').replace(/[^a-zA-Z0-9]/g, '') : '';
+
+    // Si es NIT colombiano sin guion con 10 dígitos (ej. "9 0 1 7 5 8 9 0 0 6" copiado del RUT),
+    // valida si el último dígito es el DV DIAN y lo separa
+    if (!hasDash && isNitColombiano && /^[89]\d{9}$/.test(cleanNit)) {
+        const body = cleanNit.slice(0, 9);
+        const lastDigit = parseInt(cleanNit[9], 10);
+        if (calculateDianDv(body) === lastDigit) {
+            cleanNit = body;
+            dv = String(lastDigit);
+        }
+    }
+
+    const federalTaxId = dv ? `${cleanNit}-${dv}` : cleanNit;
+    return { cleanNit, federalTaxId };
+}
+
 export async function createBusinessPartner(data: SapProveedorData): Promise<{ success: boolean; cardCode?: string; error?: string }> {
     const loginUrl = process.env.SAP_API_URL || "https://200.7.96.194:50000/b1s/v1/Login";
     const baseUrl = loginUrl.replace('/Login', '');
@@ -289,9 +327,12 @@ export async function createBusinessPartner(data: SapProveedorData): Promise<{ s
     const isExtranjero = data.tipo_solicitud?.includes('Extranjero') || 
                          (data.pais && data.pais !== 'CO' && data.pais !== 'Colombia');
 
-    // Determine CardCode — prefix + NIT (sin dígito de verificación) + suffix -01 (max 15 chars for SAP)
-    const baseNit = (data.numero_identificacion || '').split('-')[0].trim();
-    const cleanNit = baseNit.replace(/[^a-zA-Z0-9]/g, '');
+    // Determine CardCode — prefix + NIT (sin espacios, puntos ni dígito de verificación) + suffix -01 (max 15 chars for SAP)
+    const isNitColombiano = !isExtranjero && (isJuridica || data.tipo_documento === 'NIT');
+    const { cleanNit, federalTaxId } = normalizeNitForSap(data.numero_identificacion, isNitColombiano);
+    if (federalTaxId !== (data.numero_identificacion || '').trim()) {
+        console.log(`SAP BP: Normalized NIT from ${JSON.stringify(data.numero_identificacion)} to CardCode base=${JSON.stringify(cleanNit)}, FederalTaxID=${JSON.stringify(federalTaxId)}`);
+    }
     let prefix = 'AC'; // default to AC
     
     if (data.tipo_contraparte === 'empleado') {
@@ -359,7 +400,7 @@ export async function createBusinessPartner(data: SapProveedorData): Promise<{ s
         CardName: cardName,
         CardType: 'cSupplier',
         GroupCode: groupCode,
-        FederalTaxID: baseNit || data.numero_identificacion || '',
+        FederalTaxID: federalTaxId,
         Phone1: (data.telefono1_numero || '').trim(),
         Cellular: (data.celular || '').trim(),
         EmailAddress: data.email || data.correo_facturacion || '',
